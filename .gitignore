@@ -1,4 +1,5 @@
 .env
+data/bot.lock
 data/settings.json
 data/history/audit.jsonl
 data/history/reports/
