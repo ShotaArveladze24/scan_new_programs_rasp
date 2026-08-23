@@ -83,3 +83,33 @@ Clarified with the user before building:
   pieapple-diet-bot's existing inline-button UI pattern. A bookmark snapshots
   the repo's details at save time so `/bookmarks` can list it later even if it
   drops out of trending entirely.
+
+## Addendum: 2026-08-23 (later) - non-Latin description filter + a production bug fix
+
+Two reports from the user after deploying the previous addendum's build to the
+Pi:
+
+> 1) The system should sistematically exclude those apps having description
+> that contain Chinese words or non-latin alphabet;
+> 2) I need a fix to this error: [...] telegram.error.BadRequest: Message is
+> too long
+
+**Fix 1 - non-Latin descriptions**: unlike the language filter, this is a
+fixed, always-on rule (not a toggleable list) - `has_non_latin_text()` in
+`trending_service.py` flags any description containing a Unicode "letter"
+character outside the Latin script ranges (covers Chinese, Cyrillic, Arabic,
+Greek, Hebrew, Thai, etc.; accented EN/ES/IT letters and emoji are not
+flagged). Applied once in `fetch_repos_for_period()` so every command
+(reports, `/categories`, bookmarking) is consistently filtered. Checks only
+the `description` field already returned by the existing single search
+request - not the README - to avoid the extra-request-per-repo cost already
+ruled out for language filtering.
+
+**Fix 2 - real bug**: `/categories` built one unbounded HTML message (the
+production traceback showed a period with 406 distinct categories) instead of
+respecting Telegram's 4096-character limit like the report-sending path
+already did. Added `pack_lines()` (a header-repeating line-based counterpart
+to the existing `pack_sections()`) and applied it to `/categories`,
+`/excluded_categories`, and `/languages` - the three other unguarded
+list-based replies with the same latent bug. Verified live against a real
+`last_year` fetch (406 categories, correctly split into 2 messages).

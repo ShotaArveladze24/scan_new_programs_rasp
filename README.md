@@ -43,6 +43,13 @@ GitHub's Search API has no field for the latter, and detecting it would need a
 README fetch per repo instead of the single request each report currently
 costs.
 
+Separately, and not configurable: any repo whose **description** contains
+non-Latin-script text (Chinese, Cyrillic, Arabic, Greek, ...) is always
+excluded from every report and from `/categories`, `/bookmarks`, etc. This
+only checks the description (already included in the same request every
+report already makes), not the full README, so it's a cheap heuristic rather
+than true documentation-language detection.
+
 ## 1. Prerequisites
 
 - Python 3.11+

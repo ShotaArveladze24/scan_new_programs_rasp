@@ -43,11 +43,13 @@ async def categories(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
         return
 
     excluded = settings_service.get_ignored_topics()
-    lines = [f"<b>Categories — {html.escape(trending_service.PERIOD_LABELS[period])}</b>", ""]
+    header = f"<b>Categories — {html.escape(trending_service.PERIOD_LABELS[period])}</b>"
+    lines = []
     for topic, count in counts:
         marker = " (excluded)" if topic.lower() in excluded else ""
         lines.append(f"#{html.escape(topic)} — {count}{marker}")
-    await update.message.reply_html("\n".join(lines))
+    for message in trending_service.pack_lines(header, lines):
+        await update.message.reply_html(message)
 
 
 async def exclude_category(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -73,4 +75,6 @@ async def excluded_categories(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not excluded:
         await update.message.reply_text("No categories are currently excluded.")
         return
-    await update.message.reply_text("Excluded categories:\n" + "\n".join(f"- {t}" for t in excluded))
+    lines = [f"- {t}" for t in excluded]
+    for message in trending_service.pack_lines("Excluded categories:", lines):
+        await update.message.reply_text(message)

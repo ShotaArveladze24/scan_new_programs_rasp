@@ -2,6 +2,7 @@
 formatting for GitHub trending reports."""
 
 import html
+import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -25,6 +26,34 @@ PERIOD_LABELS = {
 TELEGRAM_MESSAGE_LIMIT = 4096
 MAX_TOPICS_SHOWN = 6
 BOOKMARK_CALLBACK_PREFIX = "bm_"
+
+
+# Unicode code point ranges covering the Latin script (including accented
+# letters used by English/Spanish/Italian and most other Latin-alphabet
+# languages) - anything outside these ranges that Unicode still classifies as
+# a "letter" (category starting with "L") is treated as non-Latin script, e.g.
+# Chinese, Japanese, Korean, Cyrillic, Arabic, Greek, Hebrew, Thai...
+_LATIN_LETTER_RANGES = (
+    (0x0041, 0x005A),  # A-Z
+    (0x0061, 0x007A),  # a-z
+    (0x00C0, 0x00FF),  # Latin-1 Supplement letters (À-ÿ)
+    (0x0100, 0x017F),  # Latin Extended-A
+    (0x0180, 0x024F),  # Latin Extended-B
+    (0x1E00, 0x1EFF),  # Latin Extended Additional
+)
+
+
+def _is_latin_letter(ch: str) -> bool:
+    code = ord(ch)
+    return any(lo <= code <= hi for lo, hi in _LATIN_LETTER_RANGES)
+
+
+def has_non_latin_text(text: str) -> bool:
+    """True if `text` contains any letter character outside the Latin script -
+    e.g. Chinese, Cyrillic, Arabic, Greek, Hebrew, Thai. Digits, punctuation,
+    whitespace, and emoji are ignored (only Unicode "letter" categories count),
+    so a description with e.g. a stray "café" or an emoji isn't flagged."""
+    return any(unicodedata.category(ch).startswith("L") and not _is_latin_letter(ch) for ch in text)
 
 
 def _today() -> date:
@@ -65,6 +94,10 @@ async def fetch_repos_for_period(period: str) -> tuple[date, date, list[dict]]:
     start_date, end_date = period_to_range(period)
     allowed_languages = settings_service.get_allowed_languages()
     repos = await search_repositories(start_date, end_date, config.GITHUB_TOKEN, allowed_languages)
+    # Systematically excluded, not configurable: a description written in a
+    # non-Latin script (Chinese, Cyrillic, Arabic, ...) isn't readable to this
+    # bot's audience regardless of any category/language filter setting.
+    repos = [r for r in repos if not has_non_latin_text(r.get("description") or "")]
     return start_date, end_date, repos
 
 
@@ -160,6 +193,29 @@ def pack_sections(sections: list[str]) -> list[str]:
     return messages
 
 
+def pack_lines(header: str, lines: list[str]) -> list[str]:
+    """Packs a header + a list of single-line entries into as few messages as
+    possible, staying under Telegram's 4096-char limit. Every message after the
+    first repeats the header so a long list (e.g. many categories) still reads
+    fine split across messages. A single line too long to fit even alongside
+    the header on its own is truncated, so every returned message is
+    guaranteed to be within the limit."""
+    max_line_len = max(TELEGRAM_MESSAGE_LIMIT - len(header) - 1, 0)
+    messages: list[str] = []
+    current = header
+    for line in lines:
+        if len(line) > max_line_len:
+            line = line[: max(max_line_len - 1, 0)] + "…"
+        candidate = f"{current}\n{line}"
+        if len(candidate) > TELEGRAM_MESSAGE_LIMIT:
+            messages.append(current)
+            current = f"{header}\n{line}"
+        else:
+            current = candidate
+    messages.append(current)
+    return messages
+
+
 def format_overall_message(period: str, start_date: date, end_date: date, overall: list[dict]) -> str:
     """The header + "Overall top N" section, sent as its own message so an
     inline bookmark keyboard (one button per repo shown here) can be attached
@@ -170,7 +226,6 @@ def format_overall_message(period: str, start_date: date, end_date: date, overal
     if not overall:
         return f"{header}\n\nNo repositories found for this period."
 
-    lines = [header, "", f"<b>Overall top {len(overall)}</b>", ""]
     shown = overall
     while shown:
         candidate = f"{header}\n\n<b>Overall top {len(shown)}</b>\n\n" + "\n\n".join(

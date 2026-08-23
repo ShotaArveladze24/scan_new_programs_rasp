@@ -6,6 +6,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 import settings_service
+import trending_service
 
 
 async def add_language(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -33,4 +34,6 @@ async def languages(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             "No language filter is active - repos in any language are shown."
         )
         return
-    await update.message.reply_text("Allowed languages:\n" + "\n".join(f"- {lang}" for lang in allowed))
+    lines = [f"- {lang}" for lang in allowed]
+    for message in trending_service.pack_lines("Allowed languages:", lines):
+        await update.message.reply_text(message)
