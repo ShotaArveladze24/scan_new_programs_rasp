@@ -1,0 +1,114 @@
+# GitHub Trending Bot
+
+Personal Telegram bot: reports the top GitHub repositories created in a given
+period, ranked by stars and grouped by topic, with a weekly automatic report and
+the ability to ignore topics you don't care about.
+
+"Trending" here means **repositories created in the requested period, ranked by
+total star count** (via the GitHub Search API) - GitHub has no public API for its
+real trending algorithm (stars *gained* in a period), and the actual trending page
+only supports live daily/weekly/monthly snapshots, not arbitrary historical ranges
+like `/last_year`. See [data/history/REQUIREMENTS.md](data/history/REQUIREMENTS.md)
+for the full reasoning.
+
+The bot only responds to `OWNER_TELEGRAM_ID` (see [CONFIGURATION.md](CONFIGURATION.md))
+- everyone else is silently ignored.
+
+## Commands
+
+- `/today`, `/this_week`, `/last_week`, `/last_month`, `/last_year` - trending report
+  for that period: an overall top list plus one section per topic.
+- `/week_report` - the same content as the automatic Monday report, on demand,
+  re-runnable any time.
+- `/topics [period]` - topics seen in that period's results (default: `this_week`),
+  so you know what to pass to `/ignore_topic`.
+- `/ignore_topic <topic>` / `/unignore_topic <topic>` - hide/restore a topic's
+  section from future reports (persisted in `data/settings.json`).
+- `/ignored_topics` - list currently ignored topics.
+- `/start`, `/help` - command reference.
+
+## 1. Prerequisites
+
+- Python 3.11+
+- A Telegram bot registered in [@BotFather](https://t.me/BotFather)
+
+## 2. Install
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate      # Windows
+pip install -r requirements.txt
+```
+
+## 3. Configure `.env`
+
+Copy `.env.example` to `.env` and fill in `TELEGRAM_BOT_TOKEN`. Everything else
+(including `OWNER_TELEGRAM_ID`) has a working default - see
+[CONFIGURATION.md](CONFIGURATION.md) for the full list.
+
+## 4. Run
+
+```bash
+python bot.py
+```
+
+The bot polls Telegram for updates and schedules the Monday report internally
+(via python-telegram-bot's JobQueue) - keep this one process running.
+
+## 5. Deploying on a Raspberry Pi 5 (always-on)
+
+1. **Raspberry Pi OS**: 64-bit, Python 3.11+ (`python3 --version`; if needed:
+   `sudo apt update && sudo apt install python3-venv python3-pip`).
+
+2. **Set the timezone** the OS itself uses (separate from the `TIMEZONE` env var,
+   which is what the bot actually uses for date-range/schedule logic - keep the two
+   in agreement): `sudo raspi-config` → Localisation Options → Timezone.
+
+3. **Get the code onto the Pi**, then copy your gitignored secrets over separately
+   (never committed, never in the repo):
+   ```bash
+   git clone <this-repo-url> /home/ciccunitt/scan_new_programs_rasp
+   ```
+   ```powershell
+   # from Windows PowerShell, run in this project folder
+   scp .env ciccunitt@<pi-ip-address>:/home/ciccunitt/scan_new_programs_rasp/
+   ```
+   To update later, `git pull` on the Pi - `.env` and `data/` are gitignored, so an
+   update never resets your token or your ignored-topics list.
+
+4. **Install dependencies on the Pi**:
+   ```bash
+   cd /home/ciccunitt/scan_new_programs_rasp
+   python3 -m venv .venv
+   .venv/bin/pip install -r requirements.txt
+   ```
+
+5. **Test it manually first**:
+   ```bash
+   .venv/bin/python bot.py
+   ```
+   Confirm it starts without errors (logs a successful Telegram connection), then
+   Ctrl+C.
+
+6. **Install it as a systemd service** so it starts on boot and restarts if it
+   crashes. Edit `User=`/`WorkingDirectory=`/`ExecStart=` in
+   `deploy/scan-new-programs-rasp.service` if your username or path differs from
+   `ciccunitt` / `/home/ciccunitt/scan_new_programs_rasp`:
+   ```bash
+   sudo cp deploy/scan-new-programs-rasp.service /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now scan-new-programs-rasp
+   sudo systemctl status scan-new-programs-rasp   # confirm it's running
+   journalctl -u scan-new-programs-rasp -f        # follow logs
+   ```
+
+No separate timer/cron job is needed - the Monday report is scheduled inside the
+bot process itself via `WEEKLY_REPORT_TIME`, as long as the service stays running.
+
+## Notes
+
+- `.env`, `data/settings.json`, and `data/history/audit.jsonl`/`data/history/reports/`
+  are all gitignored - never commit them, and transfer `.env` to the Pi over a
+  secure channel (`scp`, not email/chat).
+- `data/history/REQUIREMENTS.md` is the one file under `data/history/` that *is*
+  committed - it's the fixed requirements reference, not runtime output.

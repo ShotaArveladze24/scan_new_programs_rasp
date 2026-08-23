@@ -1,0 +1,15 @@
+[Unit]
+Description=GitHub Trending Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ciccunitt
+WorkingDirectory=/home/ciccunitt/scan_new_programs_rasp
+ExecStart=/home/ciccunitt/scan_new_programs_rasp/.venv/bin/python bot.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

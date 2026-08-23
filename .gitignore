@@ -1,0 +1,8 @@
+.env
+data/settings.json
+data/history/audit.jsonl
+data/history/reports/
+__pycache__/
+*.pyc
+.venv/
+venv/
