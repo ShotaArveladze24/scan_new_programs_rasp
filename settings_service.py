@@ -1,4 +1,5 @@
-"""Persisted mutable bot settings (currently just the ignored-topics list).
+"""Persisted mutable bot settings: ignored topics (shown to the user as
+"categories"), and the programming-language allow-list.
 
 Stored as JSON under DATA_DIR, which is gitignored - so it survives `git pull`
 deployments/updates instead of being reset by them.
@@ -8,7 +9,7 @@ import json
 
 from config import SETTINGS_PATH
 
-_DEFAULTS = {"ignored_topics": []}
+_DEFAULTS = {"ignored_topics": [], "allowed_languages": []}
 
 
 def _load() -> dict:
@@ -45,3 +46,25 @@ def unignore_topic(topic: str) -> set[str]:
     data["ignored_topics"] = sorted(topics)
     _save(data)
     return topics
+
+
+def get_allowed_languages() -> set[str]:
+    return set(_load()["allowed_languages"])
+
+
+def add_language(language: str) -> set[str]:
+    data = _load()
+    languages = set(data["allowed_languages"])
+    languages.add(language.lower())
+    data["allowed_languages"] = sorted(languages)
+    _save(data)
+    return languages
+
+
+def remove_language(language: str) -> set[str]:
+    data = _load()
+    languages = set(data["allowed_languages"])
+    languages.discard(language.lower())
+    data["allowed_languages"] = sorted(languages)
+    _save(data)
+    return languages

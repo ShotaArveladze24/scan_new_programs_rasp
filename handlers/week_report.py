@@ -12,9 +12,11 @@ from github_client import GitHubRateLimitError, GitHubSearchError
 logger = logging.getLogger(__name__)
 
 
-async def _send(bot, chat_id: int, trigger: str) -> None:
+async def _send(bot, chat_id: int, trigger: str, bot_data: dict) -> None:
     try:
-        await trending_service.deliver_report(bot, chat_id, "week_report", trigger=trigger)
+        await trending_service.deliver_report(
+            bot, chat_id, "week_report", trigger=trigger, repo_cache=bot_data.setdefault("repo_cache", {})
+        )
     except (GitHubRateLimitError, GitHubSearchError) as exc:
         await bot.send_message(chat_id=chat_id, text=str(exc))
     except Exception:
@@ -23,8 +25,8 @@ async def _send(bot, chat_id: int, trigger: str) -> None:
 
 
 async def week_report_command(update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    await _send(context.bot, update.effective_chat.id, trigger="command")
+    await _send(context.bot, update.effective_chat.id, trigger="command", bot_data=context.bot_data)
 
 
 async def scheduled_week_report(context: ContextTypes.DEFAULT_TYPE) -> None:
-    await _send(context.bot, OWNER_TELEGRAM_ID, trigger="scheduled")
+    await _send(context.bot, OWNER_TELEGRAM_ID, trigger="scheduled", bot_data=context.bot_data)

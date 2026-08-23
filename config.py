@@ -29,4 +29,5 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", "data"))
 HISTORY_DIR = DATA_DIR / "history"
 REPORTS_DIR = HISTORY_DIR / "reports"
 SETTINGS_PATH = DATA_DIR / "settings.json"
+BOOKMARKS_PATH = DATA_DIR / "bookmarks.json"
 AUDIT_LOG_PATH = HISTORY_DIR / "audit.jsonl"

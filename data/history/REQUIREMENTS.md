@@ -47,3 +47,39 @@ to define "trending" via the **GitHub Search API**: repositories *created* withi
 requested date range, ranked by star count descending. This works uniformly across
 all five periods using GitHub's official, stable API, at the cost of not surfacing
 older repos that are newly regaining popularity.
+
+## Addendum: 2026-08-23 - language filter, bookmarks, categories
+
+Follow-up request, same conversation/day:
+
+> I should exclude programs documented in languages different than English,
+> Spanish or Italian. I can add a filter to add or remove a language. In
+> addition, I should have the possibility to add a repository to a bookmark,
+> and check it later. In addition, I should have the possibility to see the
+> category of the app, and also decide to exclude or re-include some
+> categories from further updates. In addition, I need a command where all
+> excluded categories are listed. [...] I also need a command to get the list
+> of all bookmarked apps, regardless if they are still trending or not.
+
+Clarified with the user before building:
+
+- **"Language" = programming language**, not the natural/documentation
+  language the wording first suggested (English/Spanish/Italian aren't
+  programming languages). GitHub's Search API has a `language:` qualifier for
+  a repo's dominant coding language, applied server-side via an OR'd clause in
+  the same single query each report already made - no extra API calls. A true
+  documentation-language filter isn't available from the API (it would need a
+  README fetch + language detection per repo, ~100x the request volume) and
+  was explicitly not what the user wanted once the distinction was raised.
+- **"Category" is the existing "topics" feature already built for the
+  original spec** (grouping + `/ignore_topic`/`/unignore_topic`/
+  `/ignored_topics`), renamed to "category" throughout the user-facing
+  commands to match the user's wording (`/categories`, `/exclude_category`,
+  `/include_category`, `/excluded_categories`), plus each repo entry now shows
+  its category tags and language inline (previously only visible via the
+  grouped sections).
+- **Bookmarking uses an inline 🔖 button** under each repo in the "Overall
+  top" section (not a manual `/bookmark owner/repo` command) - matches the
+  pieapple-diet-bot's existing inline-button UI pattern. A bookmark snapshots
+  the repo's details at save time so `/bookmarks` can list it later even if it
+  drops out of trending entirely.

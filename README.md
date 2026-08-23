@@ -1,8 +1,8 @@
 # GitHub Trending Bot
 
 Personal Telegram bot: reports the top GitHub repositories created in a given
-period, ranked by stars and grouped by topic, with a weekly automatic report and
-the ability to ignore topics you don't care about.
+period, ranked by stars and grouped by category, with a weekly automatic report,
+a programming-language filter, and bookmarking.
 
 "Trending" here means **repositories created in the requested period, ranked by
 total star count** (via the GitHub Search API) - GitHub has no public API for its
@@ -17,15 +17,31 @@ The bot only responds to `OWNER_TELEGRAM_ID` (see [CONFIGURATION.md](CONFIGURATI
 ## Commands
 
 - `/today`, `/this_week`, `/last_week`, `/last_month`, `/last_year` - trending report
-  for that period: an overall top list plus one section per topic.
+  for that period: an "Overall top" list (each repo with a 🔖 bookmark button) plus
+  one section per category.
 - `/week_report` - the same content as the automatic Monday report, on demand,
   re-runnable any time.
-- `/topics [period]` - topics seen in that period's results (default: `this_week`),
-  so you know what to pass to `/ignore_topic`.
-- `/ignore_topic <topic>` / `/unignore_topic <topic>` - hide/restore a topic's
-  section from future reports (persisted in `data/settings.json`).
-- `/ignored_topics` - list currently ignored topics.
+- `/categories [period]` - categories seen in that period's results (default:
+  `this_week`), so you know what to pass to `/exclude_category`.
+- `/exclude_category <name>` / `/include_category <name>` - hide/restore a
+  category's section from future reports (persisted in `data/settings.json`).
+- `/excluded_categories` - list currently excluded categories.
+- `/languages` - list the current programming-language filter (empty = all
+  languages shown).
+- `/add_language <name>` / `/remove_language <name>` - only show repos in an
+  allowed language, e.g. `/add_language Python`. Applied server-side in the
+  GitHub Search query itself, so it doesn't shrink your results the way
+  filtering after the fact would.
+- `/bookmarks` - repos you've saved via the 🔖 button, regardless of whether
+  they're still trending.
 - `/start`, `/help` - command reference.
+
+"Category" is GitHub's own "topics" tag on a repo - shown as a 🏷 line under
+each repo entry. `language` filtering is the repo's dominant *programming*
+language (Python, Go, ...), not the natural language of its documentation -
+GitHub's Search API has no field for the latter, and detecting it would need a
+README fetch per repo instead of the single request each report currently
+costs.
 
 ## 1. Prerequisites
 
@@ -107,8 +123,9 @@ bot process itself via `WEEKLY_REPORT_TIME`, as long as the service stays runnin
 
 ## Notes
 
-- `.env`, `data/settings.json`, and `data/history/audit.jsonl`/`data/history/reports/`
-  are all gitignored - never commit them, and transfer `.env` to the Pi over a
-  secure channel (`scp`, not email/chat).
+- `.env`, `data/settings.json`, `data/bookmarks.json`, and
+  `data/history/audit.jsonl`/`data/history/reports/` are all gitignored - never
+  commit them, and transfer `.env` to the Pi over a secure channel (`scp`, not
+  email/chat).
 - `data/history/REQUIREMENTS.md` is the one file under `data/history/` that *is*
   committed - it's the fixed requirements reference, not runtime output.

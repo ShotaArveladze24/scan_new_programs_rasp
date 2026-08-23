@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+
 import config
 import history_service
 import settings_service
@@ -21,6 +23,8 @@ PERIOD_LABELS = {
 }
 
 TELEGRAM_MESSAGE_LIMIT = 4096
+MAX_TOPICS_SHOWN = 6
+BOOKMARK_CALLBACK_PREFIX = "bm_"
 
 
 def _today() -> date:
@@ -59,12 +63,14 @@ def period_to_range(period: str) -> tuple[date, date]:
 
 async def fetch_repos_for_period(period: str) -> tuple[date, date, list[dict]]:
     start_date, end_date = period_to_range(period)
-    repos = await search_repositories(start_date, end_date, config.GITHUB_TOKEN)
+    allowed_languages = settings_service.get_allowed_languages()
+    repos = await search_repositories(start_date, end_date, config.GITHUB_TOKEN, allowed_languages)
     return start_date, end_date, repos
 
 
 def topic_counts(repos: list[dict]) -> list[tuple[str, int]]:
-    """Topics seen across the given repos, most-common first."""
+    """Topics (shown to the user as "categories") seen across the given repos,
+    most-common first."""
     counts: dict[str, int] = {}
     for repo in repos:
         for topic in repo.get("topics") or []:
@@ -75,10 +81,10 @@ def topic_counts(repos: list[dict]) -> list[tuple[str, int]]:
 def group_by_topic(
     repos: list[dict], ignored_topics: set[str]
 ) -> list[tuple[str, list[dict]]]:
-    """Groups repos by topic (a repo can appear in several groups), skipping
-    ignored topics entirely, sorted by each group's best repo's star count,
-    capped to TRENDING_TOPIC_GROUPS_LIMIT groups of up to TRENDING_PER_TOPIC_LIMIT
-    repos each."""
+    """Groups repos by topic/category (a repo can appear in several groups),
+    skipping ignored ones entirely, sorted by each group's best repo's star
+    count, capped to TRENDING_TOPIC_GROUPS_LIMIT groups of up to
+    TRENDING_PER_TOPIC_LIMIT repos each."""
     by_topic: dict[str, list[dict]] = {}
     for repo in repos:
         for topic in repo.get("topics") or []:
@@ -95,7 +101,20 @@ def group_by_topic(
     return [(topic, repos[: config.TRENDING_PER_TOPIC_LIMIT]) for topic, repos in groups]
 
 
-def _repo_line_html(repo: dict) -> str:
+def _tag_line_html(repo: dict) -> str | None:
+    parts = []
+    if repo.get("language"):
+        parts.append(html.escape(repo["language"]))
+    topics = repo.get("topics") or []
+    if topics:
+        shown = ", ".join(html.escape(t) for t in topics[:MAX_TOPICS_SHOWN])
+        if len(topics) > MAX_TOPICS_SHOWN:
+            shown += f" (+{len(topics) - MAX_TOPICS_SHOWN} more)"
+        parts.append(shown)
+    return " · ".join(parts) if parts else None
+
+
+def repo_line_html(repo: dict) -> str:
     name = html.escape(repo.get("full_name", "?"))
     url = html.escape(repo.get("html_url", ""), quote=True)
     stars = repo.get("stargazers_count", 0)
@@ -105,6 +124,9 @@ def _repo_line_html(repo: dict) -> str:
     line = f'⭐ {stars} — <a href="{url}">{name}</a>'
     if description:
         line += f"\n{description}"
+    tag_line = _tag_line_html(repo)
+    if tag_line:
+        line += f"\n🏷 {tag_line}"
     return line
 
 
@@ -116,34 +138,13 @@ def _repo_line_markdown(repo: dict) -> str:
     line = f"- ⭐ {stars} — [{name}]({url})"
     if description:
         line += f" — {description}"
+    tags = [t for t in [repo.get("language")] if t] + list(repo.get("topics") or [])
+    if tags:
+        line += f" ({', '.join(tags)})"
     return line
 
 
-def format_report_html(
-    period: str, start_date: date, end_date: date, overall: list[dict], groups: list[tuple[str, list[dict]]]
-) -> list[str]:
-    """Formats the report as one or more HTML-parse-mode Telegram messages, split to
-    stay under Telegram's 4096-char message limit."""
-    label = PERIOD_LABELS.get(period, period)
-    sections: list[str] = []
-
-    header = f"<b>{html.escape(label)}</b> ({start_date.isoformat()} → {end_date.isoformat()})"
-    sections.append(header)
-
-    if overall:
-        overall_lines = "\n\n".join(_repo_line_html(r) for r in overall)
-        sections.append(f"<b>Overall top {len(overall)}</b>\n\n{overall_lines}")
-    else:
-        sections.append("No repositories found for this period.")
-
-    for topic, repos in groups:
-        topic_lines = "\n\n".join(_repo_line_html(r) for r in repos)
-        sections.append(f"<b>#{html.escape(topic)}</b>\n\n{topic_lines}")
-
-    return _pack_sections(sections)
-
-
-def _pack_sections(sections: list[str]) -> list[str]:
+def pack_sections(sections: list[str]) -> list[str]:
     messages: list[str] = []
     current = ""
     for section in sections:
@@ -157,6 +158,53 @@ def _pack_sections(sections: list[str]) -> list[str]:
     if current:
         messages.append(current)
     return messages
+
+
+def format_overall_message(period: str, start_date: date, end_date: date, overall: list[dict]) -> str:
+    """The header + "Overall top N" section, sent as its own message so an
+    inline bookmark keyboard (one button per repo shown here) can be attached
+    to it."""
+    label = PERIOD_LABELS.get(period, period)
+    header = f"<b>{html.escape(label)}</b> ({start_date.isoformat()} → {end_date.isoformat()})"
+
+    if not overall:
+        return f"{header}\n\nNo repositories found for this period."
+
+    lines = [header, "", f"<b>Overall top {len(overall)}</b>", ""]
+    shown = overall
+    while shown:
+        candidate = f"{header}\n\n<b>Overall top {len(shown)}</b>\n\n" + "\n\n".join(
+            repo_line_html(r) for r in shown
+        )
+        if len(candidate) <= TELEGRAM_MESSAGE_LIMIT or len(shown) == 1:
+            return candidate
+        shown = shown[:-1]
+    return header
+
+
+def build_overall_keyboard(overall: list[dict]) -> InlineKeyboardMarkup | None:
+    """One "Bookmark" button per repo in the Overall section - matched 1:1 with
+    however many entries format_overall_message actually rendered."""
+    if not overall:
+        return None
+    buttons = []
+    for repo in overall:
+        label = repo.get("full_name", "?")
+        if len(label) > 40:
+            label = label[:39] + "…"
+        buttons.append(
+            [InlineKeyboardButton(f"🔖 {label}", callback_data=f"{BOOKMARK_CALLBACK_PREFIX}{repo['id']}")]
+        )
+    return InlineKeyboardMarkup(buttons)
+
+
+def format_topic_messages(groups: list[tuple[str, list[dict]]]) -> list[str]:
+    """The per-topic/category sections, packed into as few messages as possible."""
+    sections = []
+    for topic, repos in groups:
+        topic_lines = "\n\n".join(repo_line_html(r) for r in repos)
+        sections.append(f"<b>#{html.escape(topic)}</b>\n\n{topic_lines}")
+    return pack_sections(sections)
 
 
 def format_report_markdown(
@@ -191,7 +239,9 @@ class ReportResult:
     repos: list[dict]
     overall: list[dict]
     groups: list[tuple[str, list[dict]]]
-    html_messages: list[str]
+    overall_message: str
+    overall_keyboard: InlineKeyboardMarkup | None
+    topic_messages: list[str]
     markdown_text: str
 
 
@@ -203,7 +253,9 @@ async def build_report(period: str, ignored_topics: set[str]) -> ReportResult:
         : config.TRENDING_OVERALL_LIMIT
     ]
     groups = group_by_topic(repos, ignored_topics)
-    html_messages = format_report_html(period, start_date, end_date, overall, groups)
+    overall_message = format_overall_message(period, start_date, end_date, overall)
+    overall_keyboard = build_overall_keyboard(overall)
+    topic_messages = format_topic_messages(groups)
     markdown_text = format_report_markdown(period, start_date, end_date, overall, groups)
     return ReportResult(
         period=period,
@@ -212,19 +264,37 @@ async def build_report(period: str, ignored_topics: set[str]) -> ReportResult:
         repos=repos,
         overall=overall,
         groups=groups,
-        html_messages=html_messages,
+        overall_message=overall_message,
+        overall_keyboard=overall_keyboard,
+        topic_messages=topic_messages,
         markdown_text=markdown_text,
     )
 
 
-async def deliver_report(bot, chat_id: int, period: str, trigger: str) -> ReportResult:
-    """Builds a report, sends it (as one or more messages) to chat_id, and records
-    it to the local audit trail. Used by every command handler and the scheduled
-    Monday job so delivery + auditing stays identical everywhere."""
+async def deliver_report(bot, chat_id: int, period: str, trigger: str, repo_cache: dict | None = None) -> ReportResult:
+    """Builds a report, sends it (as one or more messages, with bookmark buttons
+    on the Overall section) to chat_id, and records it to the local audit trail.
+    Used by every command handler and the scheduled Monday job so delivery +
+    auditing stays identical everywhere.
+
+    `repo_cache` (typically application.bot_data["repo_cache"]) is populated
+    with the Overall repos keyed by id, so the bookmark button callback can look
+    up full repo details without another API call."""
     ignored_topics = settings_service.get_ignored_topics()
     result = await build_report(period, ignored_topics)
 
-    for message in result.html_messages:
+    if repo_cache is not None:
+        for repo in result.overall:
+            repo_cache[str(repo["id"])] = repo
+
+    await bot.send_message(
+        chat_id=chat_id,
+        text=result.overall_message,
+        parse_mode="HTML",
+        disable_web_page_preview=True,
+        reply_markup=result.overall_keyboard,
+    )
+    for message in result.topic_messages:
         await bot.send_message(
             chat_id=chat_id, text=message, parse_mode="HTML", disable_web_page_preview=True
         )

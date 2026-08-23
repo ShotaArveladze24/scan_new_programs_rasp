@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 async def _handle_period(update: Update, context: ContextTypes.DEFAULT_TYPE, period: str) -> None:
     try:
         await trending_service.deliver_report(
-            context.bot, update.effective_chat.id, period, trigger="command"
+            context.bot,
+            update.effective_chat.id,
+            period,
+            trigger="command",
+            repo_cache=context.bot_data.setdefault("repo_cache", {}),
         )
     except (GitHubRateLimitError, GitHubSearchError) as exc:
         await update.message.reply_text(str(exc))

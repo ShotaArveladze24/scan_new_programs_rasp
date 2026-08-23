@@ -3,8 +3,9 @@
 All configuration is read from a `.env` file in the project root (see `.env.example`
 for a fillable template). `.env` is gitignored - never committed, and it's what
 carries the bot token across deployments/updates. Mutable runtime settings (the
-ignored-topics list) live in `data/settings.json`, also gitignored, so `git pull`
-on the Pi never resets either.
+excluded-categories list and the language allow-list) live in `data/settings.json`,
+and bookmarks live in `data/bookmarks.json` - both also gitignored, so `git pull`
+on the Pi never resets any of them.
 
 ## Required parameters
 
@@ -28,8 +29,9 @@ on the Pi never resets either.
 
 | File | Purpose |
 |---|---|
-| `data/settings.json` | Ignored-topics list, managed via `/ignore_topic` and `/unignore_topic` |
-| `data/history/audit.jsonl` | One line per report generated (scheduled or on demand): timestamp, trigger, period, date range, repo/topic counts, active ignore list |
+| `data/settings.json` | Excluded-categories list (`/exclude_category`, `/include_category`) and the language allow-list (`/add_language`, `/remove_language`) |
+| `data/bookmarks.json` | Repos saved via the 🔖 button, listed with `/bookmarks` |
+| `data/history/audit.jsonl` | One line per report generated (scheduled or on demand): timestamp, trigger, period, date range, repo/category counts, active exclusion list |
 | `data/history/reports/` | Full markdown snapshot of every report actually sent |
 | `data/history/REQUIREMENTS.md` | Committed - the original requirements this project was built from |
 

@@ -1,6 +1,7 @@
 .env
 data/bot.lock
 data/settings.json
+data/bookmarks.json
 data/history/audit.jsonl
 data/history/reports/
 __pycache__/

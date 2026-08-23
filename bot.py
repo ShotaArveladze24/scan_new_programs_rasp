@@ -8,7 +8,7 @@ from datetime import time
 from zoneinfo import ZoneInfo
 
 from telegram.error import Conflict, NetworkError
-from telegram.ext import Application, CommandHandler, ContextTypes, filters
+from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, filters
 
 from config import (
     ALLOWED_TELEGRAM_IDS,
@@ -18,7 +18,8 @@ from config import (
     TIMEZONE,
     WEEKLY_REPORT_TIME,
 )
-from handlers import start, topics, trending, week_report
+from handlers import bookmarks, categories, languages, start, trending, week_report
+from trending_service import BOOKMARK_CALLBACK_PREFIX
 
 logger = logging.getLogger(__name__)
 
@@ -74,10 +75,29 @@ def build_application() -> Application:
         CommandHandler("week_report", week_report.week_report_command, filters=owner_filter)
     )
 
-    application.add_handler(CommandHandler("topics", topics.topics, filters=owner_filter))
-    application.add_handler(CommandHandler("ignore_topic", topics.ignore_topic, filters=owner_filter))
-    application.add_handler(CommandHandler("unignore_topic", topics.unignore_topic, filters=owner_filter))
-    application.add_handler(CommandHandler("ignored_topics", topics.ignored_topics, filters=owner_filter))
+    application.add_handler(CommandHandler("categories", categories.categories, filters=owner_filter))
+    application.add_handler(
+        CommandHandler("exclude_category", categories.exclude_category, filters=owner_filter)
+    )
+    application.add_handler(
+        CommandHandler("include_category", categories.include_category, filters=owner_filter)
+    )
+    application.add_handler(
+        CommandHandler("excluded_categories", categories.excluded_categories, filters=owner_filter)
+    )
+
+    application.add_handler(CommandHandler("add_language", languages.add_language, filters=owner_filter))
+    application.add_handler(
+        CommandHandler("remove_language", languages.remove_language, filters=owner_filter)
+    )
+    application.add_handler(CommandHandler("languages", languages.languages, filters=owner_filter))
+
+    application.add_handler(CommandHandler("bookmarks", bookmarks.bookmarks, filters=owner_filter))
+    application.add_handler(
+        CallbackQueryHandler(
+            bookmarks.handle_bookmark_button, pattern=rf"^{BOOKMARK_CALLBACK_PREFIX}\d+$"
+        )
+    )
 
     hour, minute = (int(part) for part in WEEKLY_REPORT_TIME.split(":"))
     application.job_queue.run_daily(
