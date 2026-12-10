@@ -18,6 +18,7 @@ from config import (
     TIMEZONE,
     WEEKLY_REPORT_TIME,
 )
+import hub_access
 from handlers import bookmarks, categories, languages, start, trending, week_report
 from trending_service import BOOKMARK_CALLBACK_PREFIX
 
@@ -107,9 +108,18 @@ def build_application() -> Application:
         name="weekly_report",
     )
 
+    application.job_queue.run_repeating(
+        refresh_hub_access, interval=hub_access.REFRESH_SECONDS, first=1, name="hub_access"
+    )
+
     application.add_error_handler(error_handler)
 
     return application
+
+
+async def refresh_hub_access(context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Pineapple Hub's Admin → Access decides who else may use the bot (see hub_access.py)."""
+    await hub_access.refresh(owner_filter)
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:

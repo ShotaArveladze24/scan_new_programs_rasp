@@ -1,3 +1,8 @@
 python-telegram-bot[job-queue]==21.9
 python-dotenv>=1.0.0
 httpx>=0.27
+# Web app (python -m web), opened through Pineapple Hub
+fastapi>=0.110
+uvicorn>=0.29
+jinja2>=3.1
+python-multipart>=0.0.9

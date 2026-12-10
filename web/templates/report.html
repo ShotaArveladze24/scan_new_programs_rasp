@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ LABELS[period] }}{% endblock %}
+{% block content %}
+<div class="views">
+  {% for p in PERIODS %}<a href="/report/{{ p }}" {% if p == period %}class="on"{% endif %}>{{ LABELS[p] }}</a>{% endfor %}
+  <a href="/report/week_report" {% if period == 'week_report' %}class="on"{% endif %}>Weekly report</a>
+</div>
+{% if error %}
+<div class="flash bad">❗ {{ error }}</div>
+{% else %}
+<h1>{{ LABELS[period] }} <small>repositories created {{ result.start_date.strftime('%d/%m/%Y') }}{% if result.end_date != result.start_date %} – {{ result.end_date.strftime('%d/%m/%Y') }}{% endif %} · {{ result.repos|length }} found</small></h1>
+<div class="bar">
+  <form method="post" action="/send/{{ period }}" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn">📨 Send to my Telegram</button></form>
+  <a class="btn" href="/report/{{ period }}?fresh=1">↻ Refresh</a>
+  <span class="hint">{% if age %}Fetched {{ age }} min ago. {% endif %}{% if languages %}Languages: {{ languages|join(', ') }} (<a href="/languages">change</a>).{% endif %}</span>
+</div>
+<section class="card">
+  <h2>🏆 Overall top</h2>
+  {% if result.overall %}<ul class="repos">{% for r in result.overall %}{% include "_repo.html" %}{% endfor %}</ul>
+  {% else %}<p class="empty">No repositories for this period.</p>{% endif %}
+</section>
+{% for topic, repos in result.groups %}
+<section class="card">
+  <h2>🏷 {{ topic }}
+    <form method="post" action="/categories/exclude" class="inline right"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="name" value="{{ topic }}"><input type="hidden" name="back" value="{{ path }}">
+      <button class="mini" title="Hide this category from the reports">Hide category</button></form></h2>
+  <ul class="repos">{% for r in repos %}{% include "_repo.html" %}{% endfor %}</ul>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

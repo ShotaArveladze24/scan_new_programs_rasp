@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}GitHub Trending{% endblock %} · GitHub Trending</title>
+<link rel="stylesheet" href="/static/style.css?v=1">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">📈 GitHub Trending</a>
+  <nav>
+    <a href="/report/this_week" {% if path.startswith('/report') %}class="on"{% endif %}>Reports</a>
+    <a href="/categories" {% if path == '/categories' %}class="on"{% endif %}>Categories</a>
+    <a href="/languages" {% if path == '/languages' %}class="on"{% endif %}>Languages</a>
+    <a href="/bookmarks" {% if path == '/bookmarks' %}class="on"{% endif %}>Bookmarks</a>
+    <a href="/history" {% if path == '/history' %}class="on"{% endif %}>Past reports</a>
+  </nav>
+  <div class="who"><span>{{ me.name or "Admin" }}</span><a href="/hub">🔀 Apps</a><a href="/hub/logout">Log out</a></div>
+</header>
+<main>
+{% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

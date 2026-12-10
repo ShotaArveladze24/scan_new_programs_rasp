@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Past reports{% endblock %}
+{% block content %}
+<h1>Past reports <small>every report sent by the bot, as it was sent</small></h1>
+<div class="split">
+  <section class="card files">
+    {% for f in files %}<a href="/history?name={{ f|urlencode }}" {% if f == chosen %}class="on"{% endif %}>{{ f[:10] }} {{ f[11:13] }}:{{ f[13:15] }} · {{ LABELS.get(f[18:-3], f[18:-3]) }}</a>
+    {% else %}<p class="empty">No reports yet.</p>{% endfor %}
+  </section>
+  <section class="card">{% if text %}<pre class="report">{{ text }}</pre>{% else %}<p class="empty">Choose a report.</p>{% endif %}</section>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+<li class="repo">
+  <div class="line1">
+    <span class="stars">⭐ {{ "{:,}".format(r.stargazers_count or 0) }}</span>
+    <a class="name" href="{{ r.html_url }}" target="_blank" rel="noopener noreferrer">{{ r.full_name }}</a>
+    {% if r.id in saved %}<span class="saved" title="Bookmarked">🔖</span>
+    {% else %}<form method="post" action="/bookmarks/add" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="back" value="{{ path }}">
+      <button class="mini" title="Bookmark">🔖 Save</button></form>{% endif %}
+  </div>
+  {% if r.description %}<div class="desc">{{ r.description|truncate(220) }}</div>{% endif %}
+  {% if r.language or r.topics %}<div class="tags">{% if r.language %}<span class="lang">{{ r.language }}</span>{% endif %}
+    {% for t in (r.topics or [])[:8] %}<a class="topic" href="/categories?period={{ period }}#t-{{ t }}">{{ t }}</a>{% endfor %}</div>{% endif %}
+</li>

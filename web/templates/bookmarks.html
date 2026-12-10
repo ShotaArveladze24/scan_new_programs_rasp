@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Bookmarks{% endblock %}
+{% block content %}
+<h1>Bookmarks <small>{{ bookmarks|length }} saved</small></h1>
+{% if bookmarks %}
+<section class="card"><ul class="repos">
+{% for r in bookmarks %}
+  <li class="repo">
+    <div class="line1">
+      <span class="stars">⭐ {{ "{:,}".format(r.stargazers_count or 0) }}</span>
+      <a class="name" href="{{ r.html_url }}" target="_blank" rel="noopener noreferrer">{{ r.full_name }}</a>
+      <form method="post" action="/bookmarks/remove" class="inline" data-confirm="Remove {{ r.full_name }} from the bookmarks?">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ r.id }}">
+        <button class="mini">Remove</button></form>
+    </div>
+    {% if r.description %}<div class="desc">{{ r.description|truncate(220) }}</div>{% endif %}
+    <div class="tags">{% if r.language %}<span class="lang">{{ r.language }}</span>{% endif %}
+      {% for t in (r.topics or [])[:8] %}<span class="topic">{{ t }}</span>{% endfor %}
+      <span class="hint">· saved {{ (r.bookmarked_at or '')[:10] }} · stars when saved</span></div>
+  </li>
+{% endfor %}
+</ul></section>
+{% else %}
+<p class="empty">No bookmarks yet: press 🔖 Save next to a repository in a report (here or in Telegram).</p>
+{% endif %}
+<script>
+document.querySelectorAll("form[data-confirm]").forEach(function (f) {
+  f.addEventListener("submit", function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Languages{% endblock %}
+{% block content %}
+<h1>Languages <small>programming-language filter</small></h1>
+<section class="card">
+  <p>{% if languages %}Reports show only repositories written in:{% else %}No filter: <b>every language</b> is shown.{% endif %}</p>
+  {% for name in languages %}
+  <form method="post" action="/languages/remove" class="chip"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="name" value="{{ name }}"><span>{{ name }}</span><button class="mini" title="Remove">✕</button></form>
+  {% endfor %}
+  <form method="post" action="/languages/add" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="name" placeholder="e.g. Python, Go, TypeScript" required maxlength="40" list="common"><button class="btn">Add</button></form>
+  <datalist id="common">{% for l in ['Python','JavaScript','TypeScript','Go','Rust','Java','C','C++','C#','Kotlin','Swift','Shell','PHP','Ruby'] %}<option>{{ l }}</option>{% endfor %}</datalist>
+  <p class="hint">The filter is applied by GitHub's search itself, so the reports still show the top repositories of the chosen languages.
+     Repositories whose description is not in the Latin alphabet are always left out.</p>
+</section>
+{% endblock %}

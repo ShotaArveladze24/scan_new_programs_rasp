@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Categories{% endblock %}
+{% block content %}
+<h1>Categories <small>GitHub topics seen in the results</small></h1>
+<div class="views">
+  {% for p in PERIODS %}<a href="/categories?period={{ p }}" {% if p == period %}class="on"{% endif %}>{{ LABELS[p] }}</a>{% endfor %}
+</div>
+{% if error %}<div class="flash bad">❗ {{ error }}</div>{% endif %}
+<section class="card">
+  <h2>🙈 Hidden from the reports</h2>
+  {% for name in ignored %}
+  <form method="post" action="/categories/include" class="chip"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="name" value="{{ name }}"><span>{{ name }}</span><button class="mini" title="Show again">✕</button></form>
+  {% else %}<p class="empty">None: every category is shown.</p>{% endfor %}
+  <form method="post" action="/categories/exclude" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="name" placeholder="category to hide, e.g. blockchain" required><button class="btn">Hide</button></form>
+</section>
+<section class="card">
+  <h2>{{ LABELS[period] }} <small>{{ counts|length }} categories</small></h2>
+  <table class="list">
+  {% for name, n in counts %}
+    <tr id="t-{{ name }}" {% if name|lower in ignored %}class="off"{% endif %}>
+      <td>{{ name }}</td><td>{{ n }} repo{{ '' if n == 1 else 's' }}</td>
+      <td class="right"><form method="post" action="/categories/{{ 'include' if name|lower in ignored else 'exclude' }}" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ name }}">
+        <input type="hidden" name="back" value="/categories?period={{ period }}">
+        <button class="mini">{{ 'Show' if name|lower in ignored else 'Hide' }}</button></form></td>
+    </tr>
+  {% else %}<tr><td class="empty">No categories for this period.</td></tr>{% endfor %}
+  </table>
+</section>
+{% endblock %}

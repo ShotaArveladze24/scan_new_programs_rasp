@@ -1,0 +1,15 @@
+# The web app (python -m web) as a service of the Pi user, on 127.0.0.1:8003 behind Pineapple Hub.
+# Installed by deploy/install-user-services.sh into ~/.config/systemd/user/.
+# Logs: journalctl --user -u scan-new-programs-web -f
+[Unit]
+Description=GitHub Trending web app (behind Pineapple Hub)
+After=network-online.target
+
+[Service]
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python -m web
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

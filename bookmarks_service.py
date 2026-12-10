@@ -48,3 +48,13 @@ def add_bookmark(repo: dict) -> bool:
 def list_bookmarks() -> list[dict]:
     """Most-recently-bookmarked first."""
     return sorted(_load(), key=lambda b: b["bookmarked_at"], reverse=True)
+
+
+def remove_bookmark(repo_id: int) -> str | None:
+    """Removes a bookmark by GitHub repo id. Returns its full name, or None if it wasn't bookmarked."""
+    bookmarks = _load()
+    kept = [b for b in bookmarks if b["id"] != repo_id]
+    if len(kept) == len(bookmarks):
+        return None
+    _save(kept)
+    return next(b["full_name"] for b in bookmarks if b["id"] == repo_id)

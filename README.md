@@ -11,8 +11,8 @@ only supports live daily/weekly/monthly snapshots, not arbitrary historical rang
 like `/last_year`. See [data/history/REQUIREMENTS.md](data/history/REQUIREMENTS.md)
 for the full reasoning.
 
-The bot only responds to `OWNER_TELEGRAM_ID` (see [CONFIGURATION.md](CONFIGURATION.md))
-- everyone else is silently ignored.
+The bot only responds to `OWNER_TELEGRAM_ID` (see [CONFIGURATION.md](CONFIGURATION.md)) and, behind
+Pineapple Hub, to the people given access there - everyone else is silently ignored.
 
 ## Commands
 
@@ -49,6 +49,29 @@ excluded from every report and from `/categories`, `/bookmarks`, etc. This
 only checks the description (already included in the same request every
 report already makes), not the full README, so it's a cheap heuristic rather
 than true documentation-language detection.
+
+## Web app (through Pineapple Hub)
+
+The same reports are in the browser, in the 📁 OTHER folder of Pineapple Hub (the `mini-pineapple`
+repository): every period with 🔖 Save buttons, a "Send to my Telegram" button, categories (hide / show
+with one click), the language filter, bookmarks (which can also be removed there) and the past reports
+the bot has sent. Reports are reused for 10 minutes to stay within GitHub's search limits (↻ Refresh
+fetches a new one).
+
+The web app has no login of its own: the hub logs people in with their Telegram ID and decides who may use
+it (Admin → Access). Every request must carry the hub's link key (`HUB_SECRET` in `.env`, written by the
+hub when it registers the app), otherwise it answers 403. With `HUB_SECRET` set, the bot also answers the
+people the hub allows (checked every minute), besides `OWNER_TELEGRAM_ID`.
+
+On the Pi (services of the Pi user, the web app listens on 127.0.0.1:8003 only):
+
+```bash
+bash deploy/install-user-services.sh
+# once, to move the bot from the system service too (then restarts need no sudo):
+sudo systemctl disable --now scan-new-programs-rasp && bash deploy/install-user-services.sh
+```
+
+Logs: `journalctl --user -u scan-new-programs-web -f`. Tests: `pip install pytest && python -m pytest tests`.
 
 ## 1. Prerequisites
 

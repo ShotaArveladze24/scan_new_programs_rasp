@@ -1,0 +1,15 @@
+# The Telegram bot as a service of the Pi user: restarting it needs no sudo (also from the Pineapple Hub
+# Admin menu). Installed by deploy/install-user-services.sh into
+# ~/.config/systemd/user/scan-new-programs-rasp.service. Logs: journalctl --user -u scan-new-programs-rasp -f
+[Unit]
+Description=GitHub Trending Telegram bot
+After=network-online.target
+
+[Service]
+WorkingDirectory=__DIR__
+ExecStart=__DIR__/.venv/bin/python bot.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

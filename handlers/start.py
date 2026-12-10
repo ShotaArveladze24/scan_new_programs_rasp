@@ -24,7 +24,10 @@ HELP_TEXT = (
     "/add_language &lt;name&gt; - only show repos in this language (and any others already added)\n"
     "/remove_language &lt;name&gt; - remove a language from the filter\n\n"
     "<b>Bookmarks</b>\n"
-    "/bookmarks - repos you've saved, regardless of whether they're still trending"
+    "/bookmarks - repos you've saved, regardless of whether they're still trending\n\n"
+    "<b>Web app</b>\n"
+    "The same reports, categories, languages and bookmarks are in the browser: open GitHub Trending "
+    "in the OTHER folder of the Pineapple apps page."
 )
 
 

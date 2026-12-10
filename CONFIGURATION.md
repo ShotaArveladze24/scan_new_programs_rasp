@@ -42,3 +42,12 @@ TELEGRAM_BOT_TOKEN=123456789:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 Everything else falls back to its default.
+
+## Pineapple Hub (web app)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `HUB_SECRET` | (empty) | Link key written by Pineapple Hub. Required by the web app; with it the bot also follows the hub's Admin → Access list |
+| `HUB_URL` | `http://127.0.0.1:8100` | Where the bot asks the hub who may use it |
+| `HUB_APP_SLUG` | `trending` | This app's short name in the hub |
+| `WEB_PORT` | `8003` | Port of the web app (127.0.0.1 only) |
