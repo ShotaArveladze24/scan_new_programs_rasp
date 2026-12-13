@@ -113,18 +113,18 @@ The bot polls Telegram for updates and schedules the Monday report internally
 3. **Get the code onto the Pi**, then copy your gitignored secrets over separately
    (never committed, never in the repo):
    ```bash
-   git clone <this-repo-url> /home/ciccunitt/scan_new_programs_rasp
+   git clone <this-repo-url> /home/ciccunitt/Webapp_PNC/scan_new_programs_rasp
    ```
    ```powershell
    # from Windows PowerShell, run in this project folder
-   scp .env ciccunitt@<pi-ip-address>:/home/ciccunitt/scan_new_programs_rasp/
+   scp .env ciccunitt@<pi-ip-address>:/home/ciccunitt/Webapp_PNC/scan_new_programs_rasp/
    ```
    To update later, `git pull` on the Pi - `.env` and `data/` are gitignored, so an
    update never resets your token or your ignored-topics list.
 
 4. **Install dependencies on the Pi**:
    ```bash
-   cd /home/ciccunitt/scan_new_programs_rasp
+   cd /home/ciccunitt/Webapp_PNC/scan_new_programs_rasp
    python3 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
@@ -139,7 +139,7 @@ The bot polls Telegram for updates and schedules the Monday report internally
 6. **Install it as a systemd service** so it starts on boot and restarts if it
    crashes. Edit `User=`/`WorkingDirectory=`/`ExecStart=` in
    `deploy/scan-new-programs-rasp.service` if your username or path differs from
-   `ciccunitt` / `/home/ciccunitt/scan_new_programs_rasp`:
+   `ciccunitt` / `/home/ciccunitt/Webapp_PNC/scan_new_programs_rasp`:
    ```bash
    sudo cp deploy/scan-new-programs-rasp.service /etc/systemd/system/
    sudo systemctl daemon-reload
