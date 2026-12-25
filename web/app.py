@@ -3,6 +3,7 @@
 Pineapple Hub (mini-pineapple/hub) does the login: every request must carry the hub's link key
 (X-Hub-Secret = HUB_SECRET in .env) and says who is using the app (X-Hub-User, X-Hub-Name).
 Settings, bookmarks and past reports are the same files the bot uses (DATA_DIR).
+The pages are in English, Italian or Spanish (i18n.py): the language the person chose in the hub, else the browser's.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ import settings_service
 import trending_service
 from github_client import GitHubRateLimitError, GitHubSearchError
 
+from . import i18n
+
 log = logging.getLogger(__name__)
 HERE = Path(__file__).parent
 PERIODS = ("today", "this_week", "last_week", "last_month", "last_year")
@@ -46,6 +49,7 @@ def create_app(hub_secret: str | None = None, send_bot=None) -> FastAPI:
     app.state.cache = {}  # (period, languages, ignored) -> (time, ReportResult)
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.globals.update(PERIODS=PERIODS, LABELS=trending_service.PERIOD_LABELS)
+    i18n.setup(templates.env)
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     def csrf_for(user_id: int) -> str:
@@ -55,18 +59,19 @@ def create_app(hub_secret: str | None = None, send_bot=None) -> FastAPI:
     async def from_hub_only(request: Request, call_next):
         if request.url.path.startswith("/static/"):
             return await call_next(request)
+        i18n.use(i18n.choose(request.headers.get("x-hub-lang"), request.headers.get("accept-language")))
         sent = request.headers.get("x-hub-secret", "")
         if not secret or not secrets.compare_digest(sent.encode(), secret.encode()):
             return HTMLResponse(
                 "<!doctype html><meta charset=utf-8><title>GitHub Trending</title><p style='font:1.1rem system-ui;"
-                "margin:2rem'>Open GitHub Trending from the apps page, after logging in there.</p>",
+                "margin:2rem'>" + i18n.t("Open GitHub Trending from the apps page, after logging in there.") + "</p>",
                 status_code=403, headers={"X-Hub-Required": "1"})
         raw = request.headers.get("x-hub-user", "0")
         request.state.me = Me(int(raw) if raw.isdigit() else 0, unquote(request.headers.get("x-hub-name", "")))
         if request.method == "POST":
             form = await request.form()
             if not secrets.compare_digest(str(form.get("csrf", "")), csrf_for(request.state.me.id)):
-                return HTMLResponse("Your page was out of date. Go back, reload and try again.", status_code=403)
+                return HTMLResponse(i18n.t("Your page was out of date. Go back, reload and try again."), status_code=403)
             request.state.form = {k: v for k, v in form.items() if isinstance(v, str)}
         response = await call_next(request)
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
@@ -76,7 +81,10 @@ def create_app(hub_secret: str | None = None, send_bot=None) -> FastAPI:
     def render(request: Request, name: str, status_code: int = 200, **ctx) -> HTMLResponse:
         flash = request.cookies.get("gt_flash")
         ctx.update(me=request.state.me, csrf=csrf_for(request.state.me.id), path=request.url.path,
-                   flash=unquote(flash) if flash else None)
+                   flash=i18n.say(unquote(flash)) if flash else None)
+        for shown in ("error", "detail"):
+            if ctx.get(shown):
+                ctx[shown] = i18n.say(ctx[shown])
         response = templates.TemplateResponse(request, name, ctx, status_code=status_code)
         if flash:
             response.delete_cookie("gt_flash")

@@ -189,3 +189,23 @@ def test_hub_access_refresh(monkeypatch):
     user_filter.user_ids = {1}
     asyncio.run(hub_access.refresh(user_filter))
     assert set(user_filter.user_ids) == {1}  # without HUB_SECRET nothing changes
+
+
+def test_languages_of_the_pages(client):
+    from web import i18n
+
+    here = Path(i18n.__file__).parent
+    code = [here / "app.py", here.parent / "github_client.py"]
+    labels = list(trending_service.PERIOD_LABELS.values())
+    assert i18n.missing(sorted((here / "templates").glob("*.html")), code, labels) == []
+    assert i18n.unsaid(code, {"go", "msg", "HTTPException", "GitHubRateLimitError", "GitHubSearchError"}) == []
+    assert "Categories" in client.get("/categories").text
+    for headers, words in (({"X-Hub-Lang": "es", "Accept-Language": "it"}, ["Categorías", 'lang="es"', "Esta semana"]),
+                           ({"Accept-Language": "it-IT,it;q=0.9"}, ["Categorie", 'lang="it"', "Questa settimana"]),
+                           ({"X-Hub-Lang": "en", "Accept-Language": "it"}, ["Categories", 'lang="en"'])):
+        text = client.get("/categories", headers=headers).text
+        assert all(w in text for w in words), (headers, words)
+    es = {"X-Hub-Lang": "es"}
+    r = client.post("/languages/add", data={"csrf": csrf(client), "name": "Rust"}, headers=es)
+    assert "Solo se mostrará Rust" in client.get(r.headers["location"], headers=es).text
+    assert "Ese informe no existe." in client.get("/history?name=x", headers=es).text

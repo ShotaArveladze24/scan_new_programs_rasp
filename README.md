@@ -52,6 +52,9 @@ than true documentation-language detection.
 
 ## Web app (through Pineapple Hub)
 
+The pages are in English, Italian or Spanish: the language the person chose in the hub, else the browser's
+(`web/i18n.py`, `web/locales/`). The bot stays in English.
+
 The same reports are in the browser, in the 📁 OTHER folder of Pineapple Hub (the `mini-pineapple`
 repository): every period with 🔖 Save buttons, a "Send to my Telegram" button, categories (hide / show
 with one click), the language filter, bookmarks (which can also be removed there) and the past reports

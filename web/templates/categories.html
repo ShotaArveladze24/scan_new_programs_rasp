@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Categories <small>GitHub topics seen in the results</small></h1>
 <div class="views">
-  {% for p in PERIODS %}<a href="/categories?period={{ p }}" {% if p == period %}class="on"{% endif %}>{{ LABELS[p] }}</a>{% endfor %}
+  {% for p in PERIODS %}<a href="/categories?period={{ p }}" {% if p == period %}class="on"{% endif %}>{{ _(LABELS[p]) }}</a>{% endfor %}
 </div>
 {% if error %}<div class="flash bad">❗ {{ error }}</div>{% endif %}
 <section class="card">
@@ -16,15 +16,15 @@
     <input name="name" placeholder="category to hide, e.g. blockchain" required><button class="btn">Hide</button></form>
 </section>
 <section class="card">
-  <h2>{{ LABELS[period] }} <small>{{ counts|length }} categories</small></h2>
+  <h2>{{ _(LABELS[period]) }} <small>{{ _n("{n} category", "{n} categories", counts|length) }}</small></h2>
   <table class="list">
   {% for name, n in counts %}
     <tr id="t-{{ name }}" {% if name|lower in ignored %}class="off"{% endif %}>
-      <td>{{ name }}</td><td>{{ n }} repo{{ '' if n == 1 else 's' }}</td>
+      <td>{{ name }}</td><td>{{ _n("{n} repo", "{n} repos", n) }}</td>
       <td class="right"><form method="post" action="/categories/{{ 'include' if name|lower in ignored else 'exclude' }}" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="name" value="{{ name }}">
         <input type="hidden" name="back" value="/categories?period={{ period }}">
-        <button class="mini">{{ 'Show' if name|lower in ignored else 'Hide' }}</button></form></td>
+        <button class="mini">{{ _('Show') if name|lower in ignored else _('Hide') }}</button></form></td>
     </tr>
   {% else %}<tr><td class="empty">No categories for this period.</td></tr>{% endfor %}
   </table>
