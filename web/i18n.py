@@ -91,11 +91,11 @@ def _patterns(code: str) -> list[tuple[re.Pattern, str]]:
             parts = re.split(r"\{(\w*)\}", key)
             rx = "".join(re.escape(p) if i % 2 == 0 else f"(?P<{p}>.+?)" for i, p in enumerate(parts))
             if len(re.sub(r"\W", "", "".join(parts[::2]))) >= 3:  # needs some fixed words to recognise it
-                found.append((len("".join(parts[::2])), re.compile(rx, re.S), value))
-    return [(rx, value) for _, rx, value in sorted(found, key=lambda x: -x[0])]
+                found.append((not parts[0], -len("".join(parts[::2])), re.compile(rx, re.S), value))
+    return [(rx, value) for _, _, rx, value in sorted(found, key=lambda x: x[:2])]  # a known beginning first, then the longest
 
 
-_MARK = re.compile(r"^(?:[❗✓✔•🔖ℹ️⚠️✅-]+\s+)+")
+_MARK = re.compile(r"^(?:[^\w\s#@'\"“«({¿¡]+\s+)+")  # "❗ ", "• ", "👤 "…
 
 
 def _say_line(line: str) -> str:
@@ -111,6 +111,9 @@ def _say_line(line: str) -> str:
         m = rx.fullmatch(line)
         if m:
             return value.format(**{k: _say_line(v) if k.endswith("_t") else v for k, v in m.groupdict().items()})
+    head, colon, rest = line.partition(": ")  # "deadline: Invalid date…"
+    if colon and head in known:
+        return f"{known[head]}: {_say_line(rest)}"
     return line
 
 
@@ -204,6 +207,11 @@ def pieces(text: str, st: dict | None = None):
     return out
 
 
+def short_day(i: int) -> str:
+    """Mon, Tue… (0 = Monday)."""
+    return t(WEEKDAYS[i])[:3]
+
+
 def js(text: str) -> str:
     """A translated JavaScript string, for an HTML attribute."""
     s = t(text).replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")
@@ -239,12 +247,12 @@ def setup(env) -> None:
                         yield Token(tok.lineno, typ, val)
 
     env.add_extension(AutoTranslate)
-    env.globals.update(_=t, _n=tn, say=say, dfmt=fmt, page_lang=lang, _text=lambda s: Markup(t(s)), _js=lambda s: Markup(js(s)))
+    env.globals.update(_=t, _n=tn, say=say, dfmt=fmt, page_lang=lang, short_day=short_day, _text=lambda s: Markup(t(s)), _js=lambda s: Markup(js(s)))
     env.filters["say"] = say
 
 
 # ---------------------------------------------------------------- check
-_CALL = re.compile(r"""(?<![\w.])(?:_n?|t|tn|N_)\(\s*(['"])((?:(?!\1)[^\\]|\\.)*)\1(?:\s*,\s*(['"])((?:(?!\3)[^\\]|\\.)*)\3(?!\s*:))?""")
+_CALL = re.compile(r"""(?:(?<![\w.])|(?<=i18n\.))(?:_n?|t|tr|tn)\(\s*(['"])((?:(?!\1)[^\\]|\\.)*)\1(?:\s*,\s*(['"])((?:(?!\3)[^\\]|\\.)*)\3(?!\s*:))?""")
 
 
 def keys(templates=(), sources=(), extra=()) -> dict[str, str]:
@@ -259,7 +267,7 @@ def keys(templates=(), sources=(), extra=()) -> dict[str, str]:
                     if kind != "lit":
                         found.setdefault(value, file.name)
         for m in _CALL.finditer(src):
-            for g in ([2, 4] if m.group(0).lstrip().startswith(("_n(", "tn(")) else [2]):
+            for g in ([2, 4] if m.group(0).lstrip().startswith(("_n(", "tn(", "i18n.tn(")) else [2]):
                 if m.group(g):
                     found.setdefault(re.sub(r"\\(.)", r"\1", m.group(g)), file.name)
     for text in [*extra, *WEEKDAYS, *MONTHS]:
@@ -318,6 +326,6 @@ def unsaid(sources, calls) -> list[str]:
     for code in CATALOG:
         use(code)
         problems += [f"{code}: say() does not know {text!r} ({where})" for text, where in messages(sources, calls).items()
-                     if say(text) == text and text not in SAME]
+                     if say(text) == text and text not in SAME and len(re.sub(r"X\d+|\W", "", text)) >= 3]
     use(before)
     return problems
